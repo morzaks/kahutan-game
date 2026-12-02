@@ -106,6 +106,7 @@
           <div id="liveQOptions" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             <!-- Opsi A-D -->
           </div>
+          <p id="liveQExplanation" class="hidden mt-4 text-amber-200 bg-slate-900/70 border border-amber-500/30 rounded-xl px-4 py-3 text-sm"></p>
         </div>
 
         <!-- Monitor Belum Jawab vs Sudah Jawab -->
@@ -133,6 +134,7 @@
           <div>
             <h2 id="resultTitle" class="text-xl font-bold text-amber-400">Hasil & Klasemen Sementara</h2>
             <p id="resultCorrectAnswer" class="text-sm text-emerald-400 mt-1"></p>
+            <p id="resultExplanation" class="hidden text-amber-200 text-sm mt-2"></p>
           </div>
         </div>
         <div id="leaderboardList" class="space-y-2.5">
@@ -150,7 +152,7 @@
         <h2 class="font-bold text-lg text-amber-400 mb-1">📥 Import dari Google Sheets (Link Public)</h2>
         <p class="text-xs text-slate-400 mb-4">
           Pastikan akses sheet <strong>Anyone with the link (Viewer)</strong> dan urutan kolom baris ke-1:
-          <code class="text-slate-200">Pertanyaan | Opsi_A | Opsi_B | Opsi_C | Opsi_D | Kunci | Waktu | Poin</code>
+          <code class="text-slate-200">Pertanyaan | Opsi_A | Opsi_B | Opsi_C | Opsi_D | Kunci | Waktu | Poin | Penjelasan (opsional)</code>
         </p>
         <div class="flex flex-col sm:flex-row gap-3">
           <input
@@ -203,6 +205,7 @@
               <input id="fPoints" required type="number" min="100" step="50" value="1000" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
             </div>
           </div>
+          <textarea id="fExplanation" rows="2" placeholder="Penjelasan / alasan jawaban (opsional, tampil di Admin & TV saat hasil)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-400"></textarea>
           <div class="flex flex-wrap items-center gap-3 pt-2">
             <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm transition">
               💾 Simpan Soal
@@ -377,6 +380,10 @@
         document.getElementById("resultCorrectAnswer").textContent = (!isFinal && q)
           ? `Kunci Jawaban: ${q.correct} (${q.options[q.correct]})`
           : "Permainan selesai! Klik 'Kembali ke Lobby' untuk sesi baru.";
+        const resultExplanation = document.getElementById("resultExplanation");
+        const explanation = !isFinal ? (q?.explanation || "").trim() : "";
+        resultExplanation.textContent = explanation;
+        resultExplanation.classList.toggle("hidden", !explanation);
         if (!isFinal) {
           btnNext.classList.remove("hidden");
           btnNext.textContent = (gameState.currentIndex + 1 < questions.length)
@@ -472,6 +479,11 @@
           </div>
         `;
       }).join("");
+
+      const explanation = (q.explanation || "").trim();
+      const explanationEl = document.getElementById("liveQExplanation");
+      explanationEl.textContent = explanation;
+      explanationEl.classList.toggle("hidden", !explanation);
     }
 
     function renderAnswerMonitor() {
@@ -594,7 +606,8 @@
         },
         correct: document.getElementById("fCorrect").value,
         time: Number(document.getElementById("fTime").value) || 20,
-        points: Number(document.getElementById("fPoints").value) || 1000
+        points: Number(document.getElementById("fPoints").value) || 1000,
+        explanation: document.getElementById("fExplanation").value.trim()
       };
 
       const updated = [...questions];
@@ -663,6 +676,7 @@
       document.getElementById("fCorrect").value = q.correct;
       document.getElementById("fTime").value = q.time;
       document.getElementById("fPoints").value = q.points;
+      document.getElementById("fExplanation").value = q.explanation || "";
       document.getElementById("formTitle").textContent = `✏️ Edit Soal #${i + 1}`;
       document.getElementById("btnCancelEdit").classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -719,7 +733,8 @@
             },
             correct: ["A", "B", "C", "D"].includes(kunci) ? kunci : "A",
             time: Number(cols[6]) || 20,
-            points: Number(cols[7]) || 1000
+            points: Number(cols[7]) || 1000,
+            explanation: (cols[8] || "").trim()
           });
         }
 
