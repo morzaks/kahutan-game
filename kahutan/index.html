@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Kahutan - Mainkan!</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <style>
     @keyframes popIn {
       0% { transform: scale(0.8); opacity: 0; }
@@ -190,6 +191,7 @@
     let gameState = { status: "LOBBY", currentIndex: 0 };
     let answeredQuestions = new Set();
     let timerInterval = null;
+    let confettiInterval = null;
     // --- MESIN SFX RINGAN (WEB AUDIO API - TANPA MP3) ---
     let audioCtx = null;
 
@@ -380,6 +382,7 @@
 
     // --- 4. HANDLE GAME STATE ---
     function handleGameStateChange() {
+      stopConfetti();
       if (!playerId || !allPlayers[playerId]) return;
       clearInterval(timerInterval);
       clearTimeout(podiumTimeout);
@@ -417,8 +420,39 @@
       } else if (status === "FINAL_PODIUM") {
         renderPodium(true);
         playSfx("podium");
+        startConfetti();
         showScreen("screenPodium");
       }
+    }
+
+    function startConfetti() {
+      stopConfetti();
+      if (typeof confetti !== "function") return;
+
+      const fireBurst = () => {
+        confetti({
+          particleCount: 55,
+          angle: 60,
+          spread: 65,
+          origin: { x: 0, y: 0.7 },
+          colors: ["#fbbf24", "#f43f5e", "#3b82f6", "#10b981", "#ffffff"]
+        });
+        confetti({
+          particleCount: 55,
+          angle: 120,
+          spread: 65,
+          origin: { x: 1, y: 0.7 },
+          colors: ["#fbbf24", "#f43f5e", "#3b82f6", "#10b981", "#ffffff"]
+        });
+      };
+
+      fireBurst();
+      confettiInterval = setInterval(fireBurst, 2500);
+    }
+
+    function stopConfetti() {
+      clearInterval(confettiInterval);
+      confettiInterval = null;
     }
 
     // --- 5. RENDER QUESTION & SUBMIT JAWABAN ---
