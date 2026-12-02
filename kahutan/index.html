@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kahutan - Mainkan!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.3s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col">
+
+  <!-- ==================== 1. JOIN SCREEN (NAMA & SELFIE) ==================== -->
+  <main id="screenJoin" class="flex-1 flex items-center justify-center p-5">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center animate-pop">
+      <h1 class="text-4xl font-black text-amber-400 tracking-tight mb-1">KAHUTAN</h1>
+      <p class="text-slate-400 text-xs mb-6">Teka-Teki Ngawur • Masuk & Ambil Selfie</p>
+
+      <!-- Preview Selfie -->
+      <div class="flex flex-col items-center mb-5">
+        <div class="relative w-28 h-28 rounded-full bg-slate-800 border-4 border-amber-400/80 overflow-hidden flex items-center justify-center shadow-lg mb-3">
+          <img id="avatarPreview" class="hidden w-full h-full object-cover" alt="Preview Selfie" />
+          <span id="avatarPlaceholder" class="text-4xl">🤳</span>
+        </div>
+        <label for="selfieInput" class="cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs font-bold px-4 py-2 rounded-full transition">
+          📸 Ambil Foto Selfie
+        </label>
+        <input id="selfieInput" type="file" accept="image/*" capture="user" class="hidden" />
+      </div>
+
+      <!-- Input Nama -->
+      <input
+        id="playerNameInput"
+        type="text"
+        maxlength="18"
+        placeholder="Tulis nama panggilanmu..."
+        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center font-bold text-white mb-4 focus:outline-none focus:border-amber-400"
+      />
+
+      <p id="joinError" class="text-rose-400 text-xs mb-3 hidden"></p>
+
+      <button
+        id="btnJoinGame"
+        class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black py-3.5 rounded-xl text-base transition shadow-lg shadow-amber-500/20"
+      >
+        MASUK LOBBY 🚀
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== 2. LOBBY / WAITING SCREEN ==================== -->
+  <main id="screenLobby" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+    <div class="animate-pop flex flex-col items-center">
+      <div class="relative mb-6">
+        <div class="w-28 h-28 rounded-full border-4 border-amber-400 overflow-hidden shadow-xl">
+          <img id="lobbyAvatar" class="w-full h-full object-cover" alt="Avatar" />
+        </div>
+        <span class="absolute -bottom-2 -right-2 bg-emerald-500 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full">SIAP</span>
+      </div>
+      <h2 id="lobbyName" class="text-2xl font-extrabold text-white mb-2">Nama Pemain</h2>
+
+      <!-- Logo Loading -->
+      <div class="flex items-center gap-3 bg-slate-900 border border-slate-800 px-5 py-3 rounded-2xl mt-4">
+        <div class="w-5 h-5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
+        <p class="text-sm text-slate-300 font-medium">Menunggu permainan dimulai...</p>
+      </div>
+      <p class="text-xs text-slate-500 mt-4">Jangan tutup halaman ini ya!</p>
+    </div>
+  </main>
+
+  <!-- ==================== 3. COUNTDOWN SCREEN ==================== -->
+  <main id="screenCountdown" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-slate-950 to-amber-950/30">
+    <p class="text-amber-400 font-bold uppercase tracking-widest text-sm mb-3">
+      Pertanyaan <span id="cdQNum">1</span>
+    </p>
+    <p class="text-slate-300 text-lg mb-4">Siap-siap...</p>
+    <div id="cdBigNumber" class="text-9xl font-black text-amber-400 animate-bounce">3</div>
+  </main>
+
+  <!-- ==================== 4. QUESTION SCREEN ==================== -->
+  <main id="screenQuestion" class="hidden flex-1 flex flex-col max-w-lg w-full mx-auto p-4">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between mb-4">
+      <span class="bg-slate-800 text-amber-400 font-bold px-3 py-1 rounded-lg text-xs">
+        Soal <span id="qIndexText">1</span>/<span id="qTotalText">10</span>
+      </span>
+      <div class="bg-slate-900 border-2 border-amber-500 px-4 py-1 rounded-full text-xl font-black text-amber-400">
+        ⏱ <span id="qTimerText">20</span>s
+      </div>
+    </div>
+
+    <!-- Box Pertanyaan -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-5 shadow-lg flex-1 flex items-center justify-center text-center min-h-[140px]">
+      <h2 id="qTextDisplay" class="text-xl font-bold leading-snug text-white">Pertanyaan muncul di sini...</h2>
+    </div>
+
+    <!-- 4 Tombol Jawaban -->
+    <div class="grid grid-cols-1 gap-3 pb-4">
+      <button data-opt="A" class="opt-btn bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold p-4 rounded-2xl text-left flex items-center gap-3 shadow-lg transition">
+        <span class="w-9 h-9 rounded-xl bg-black/25 flex items-center justify-center font-black shrink-0">A</span>
+        <span id="optTextA" class="text-sm leading-tight">Opsi A</span>
+      </button>
+      <button data-opt="B" class="opt-btn bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold p-4 rounded-2xl text-left flex items-center gap-3 shadow-lg transition">
+        <span class="w-9 h-9 rounded-xl bg-black/25 flex items-center justify-center font-black shrink-0">B</span>
+        <span id="optTextB" class="text-sm leading-tight">Opsi B</span>
+      </button>
+      <button data-opt="C" class="opt-btn bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold p-4 rounded-2xl text-left flex items-center gap-3 shadow-lg transition">
+        <span class="w-9 h-9 rounded-xl bg-black/15 flex items-center justify-center font-black shrink-0">C</span>
+        <span id="optTextC" class="text-sm leading-tight">Opsi C</span>
+      </button>
+      <button data-opt="D" class="opt-btn bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold p-4 rounded-2xl text-left flex items-center gap-3 shadow-lg transition">
+        <span class="w-9 h-9 rounded-xl bg-black/25 flex items-center justify-center font-black shrink-0">D</span>
+        <span id="optTextD" class="text-sm leading-tight">Opsi D</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== 5. ANSWER SAVED SCREEN ==================== -->
+  <main id="screenSaved" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+    <div class="animate-pop flex flex-col items-center">
+      <div class="w-24 h-24 rounded-full bg-emerald-500/20 border-4 border-emerald-500 flex items-center justify-center mb-5 shadow-lg shadow-emerald-500/20">
+        <svg class="w-12 h-12 text-emerald-400" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h2 class="text-2xl font-black text-emerald-400 mb-2">Jawaban Sudah Disimpan!</h2>
+      <p class="text-slate-400 text-sm">Menunggu pemain lain atau waktu habis...</p>
+    </div>
+  </main>
+
+  <!-- ==================== 6. PERSONAL SCORE SCREEN ==================== -->
+  <main id="screenScore" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+    <div id="scoreCard" class="animate-pop w-full max-w-sm rounded-3xl p-8 border shadow-2xl">
+      <div id="scoreIcon" class="text-6xl mb-3">🎉</div>
+      <h2 id="scoreStatusText" class="text-3xl font-black mb-1">BENAR!</h2>
+      <p id="scoreCorrectInfo" class="text-xs text-slate-300 mb-5"></p>
+      <div class="bg-black/30 rounded-2xl py-3 px-4 mb-4">
+        <p class="text-xs text-slate-400 uppercase tracking-wider">Poin Soal Ini</p>
+        <p id="scoreEarnedText" class="text-3xl font-black text-amber-400">+850</p>
+      </div>
+      <p class="text-sm text-slate-300">Total Skor Kamu: <strong id="scoreTotalText" class="text-white text-lg">850</strong></p>
+    </div>
+  </main>
+
+  <!-- ==================== 7. PODIUM SCREEN (INTERMEDIATE & FINAL) ==================== -->
+  <main id="screenPodium" class="hidden flex-1 flex flex-col items-center justify-center p-5 max-w-md w-full mx-auto text-center">
+    <div class="w-full animate-pop">
+      <p id="podiumSubtitle" class="text-xs uppercase tracking-widest text-amber-400 font-bold mb-1">Klasemen Sementara</p>
+      <h2 id="podiumTitle" class="text-2xl font-black text-white mb-6">🏆 PODIUM KAHUTAN</h2>
+
+      <!-- Podium Visual (Juara 2 - Juara 1 - Juara 3) -->
+      <div id="podiumStage" class="flex items-end justify-center gap-3 mb-6 min-h-[220px]">
+        <!-- Diisi via JS -->
+      </div>
+
+      <!-- Posisi Pemain Sendiri -->
+      <div id="myRankBox" class="bg-slate-900 border border-slate-700 rounded-2xl p-4 flex items-center justify-between mb-5">
+        <div class="flex items-center gap-3">
+          <span id="myRankNum" class="font-black text-amber-400 text-lg">#4</span>
+          <img id="myRankAvatar" class="w-10 h-10 rounded-full object-cover border border-slate-600" />
+          <div class="text-left">
+            <p id="myRankName" class="font-bold text-sm text-white">Kamu</p>
+            <p class="text-[11px] text-slate-400">Peringkatmu saat ini</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <span id="myRankScore" class="font-black text-amber-400 text-lg">0</span>
+          <span class="text-xs text-slate-400">pts</span>
+        </div>
+      </div>
+
+      <p id="podiumFooterNote" class="text-xs text-slate-400 animate-pulse">Menunggu Admin lanjut ke pertanyaan berikutnya...</p>
+    </div>
+  </main>
+
+  <!-- ==================== LOGIC SCRIPT ==================== -->
+  <script type="module">
+    import { db, ref, set, get, update, onValue } from "../firebase-config.js";
+
+    // --- State Lokal ---
+    let playerId = localStorage.getItem("kahutan_player_id") || null;
+    let avatarBase64 = "";
+    let questions = [];
+    let allPlayers = {};
+    let gameState = { status: "LOBBY", currentIndex: 0 };
+    let answeredQuestions = new Set();
+    let timerInterval = null;
+    // --- MESIN SFX RINGAN (WEB AUDIO API - TANPA MP3) ---
+    let audioCtx = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, duration, type = "sine", startTimeOffset = 0, volume = 0.15) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + startTimeOffset;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playSfx(name) {
+      if (!audioCtx) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      if (name === "tick") {
+        // Bunyi "bip" pendek saat countdown 3, 2, 1
+        playTone(660, 0.12, "triangle", 0, 0.18);
+      } else if (name === "click") {
+        // Bunyi "pop" saat klik jawaban
+        playTone(520, 0.08, "sine", 0, 0.2);
+        playTone(780, 0.08, "sine", 0.05, 0.15);
+      } else if (name === "correct") {
+        // Nada naik ceria saat jawaban benar
+        playTone(523.25, 0.12, "triangle", 0, 0.18);    // C5
+        playTone(659.25, 0.12, "triangle", 0.1, 0.18);  // E5
+        playTone(783.99, 0.25, "triangle", 0.2, 0.2);   // G5
+      } else if (name === "wrong") {
+        // Nada turun saat salah / waktu habis
+        playTone(300, 0.18, "sawtooth", 0, 0.1);
+        playTone(220, 0.3, "sawtooth", 0.15, 0.1);
+      } else if (name === "podium") {
+        // Fanfare singkat saat podium muncul
+        playTone(523.25, 0.12, "triangle", 0, 0.18);    // C5
+        playTone(659.25, 0.12, "triangle", 0.12, 0.18); // E5
+        playTone(783.99, 0.12, "triangle", 0.24, 0.18); // G5
+        playTone(1046.5, 0.45, "triangle", 0.36, 0.22); // C6
+      }
+    }
+    let podiumTimeout = null;
+
+    const screens = [
+      "screenJoin", "screenLobby", "screenCountdown",
+      "screenQuestion", "screenSaved", "screenScore", "screenPodium"
+    ];
+
+    function showScreen(id) {
+      screens.forEach(s => document.getElementById(s).classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    // --- 1. SELFIE COMPRESS & CROP PERSEGI (150x150px) ---
+    document.getElementById("selfieInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 150;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+
+          // Crop tengah agar selalu persegi sempurna
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+          avatarBase64 = canvas.toDataURL("image/jpeg", 0.72);
+          const preview = document.getElementById("avatarPreview");
+          preview.src = avatarBase64;
+          preview.classList.remove("hidden");
+          document.getElementById("avatarPlaceholder").classList.add("hidden");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // --- 2. JOIN GAME ---
+    document.getElementById("btnJoinGame").addEventListener("click", async () => {
+      unlockAudio();
+      playSfx("click");
+      const name = document.getElementById("playerNameInput").value.trim();
+      const errEl = document.getElementById("joinError");
+
+      if (!name) {
+        errEl.textContent = "Isi nama panggilanmu dulu ya!";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      if (!avatarBase64) {
+        errEl.textContent = "Ambil foto selfie dulu biar keren di podium!";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      playerId = "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      localStorage.setItem("kahutan_player_id", playerId);
+
+      await set(ref(db, `players/${playerId}`), {
+        name,
+        avatar: avatarBase64,
+        score: 0,
+        lastPoints: 0,
+        lastCorrect: false,
+        lastAnsweredIndex: -1
+      });
+
+      startListening();
+    });
+
+    // Cek auto-rejoin jika pemain sempat refresh halaman
+    async function checkExistingSession() {
+      if (!playerId) return;
+      const snap = await get(ref(db, `players/${playerId}`));
+      if (snap.exists()) {
+        startListening();
+      } else {
+        localStorage.removeItem("kahutan_player_id");
+        playerId = null;
+      }
+    }
+    checkExistingSession();
+
+    // --- 3. FIREBASE LISTENERS ---
+    let listenersStarted = false;
+    function startListening() {
+      if (listenersStarted) return;
+      listenersStarted = true;
+
+      onValue(ref(db, "questions"), (snap) => {
+        const val = snap.val();
+        questions = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+      });
+
+      onValue(ref(db, "players"), (snap) => {
+        allPlayers = snap.val() || {};
+        const me = allPlayers[playerId];
+        if (!me) {
+          // Jika Admin menghapus semua pemain / kick
+          localStorage.removeItem("kahutan_player_id");
+          playerId = null;
+          listenersStarted = false;
+          showScreen("screenJoin");
+          return;
+        }
+        document.getElementById("lobbyName").textContent = me.name;
+        document.getElementById("lobbyAvatar").src = me.avatar;
+
+        if (gameState.status === "RESULT" || gameState.status === "FINAL_PODIUM") {
+          renderPodium(gameState.status === "FINAL_PODIUM");
+        }
+      });
+
+      onValue(ref(db, "gameState"), (snap) => {
+        const val = snap.val();
+        if (!val) return;
+        gameState = val;
+        handleGameStateChange();
+      });
+    }
+
+    // --- 4. HANDLE GAME STATE ---
+    function handleGameStateChange() {
+      if (!playerId || !allPlayers[playerId]) return;
+      clearInterval(timerInterval);
+      clearTimeout(podiumTimeout);
+
+      const status = gameState.status;
+
+      if (status === "LOBBY") {
+        answeredQuestions.clear();
+        showScreen("screenLobby");
+      } else if (status === "COUNTDOWN") {
+        showScreen("screenCountdown");
+        document.getElementById("cdQNum").textContent = gameState.currentIndex + 1;
+        const cdEl = document.getElementById("cdBigNumber");
+        let lastCd = null;
+        const tick = () => {
+          const left = Math.max(1, Math.ceil((gameState.countdownEndTime - Date.now()) / 1000));
+          cdEl.textContent = left;
+          if (left !== lastCd) {
+            lastCd = left;
+            playSfx("tick");
+          }
+        };
+        tick();
+        timerInterval = setInterval(tick, 200);
+      } else if (status === "QUESTION") {
+        const idx = gameState.currentIndex;
+        const me = allPlayers[playerId];
+        if (answeredQuestions.has(idx) || me?.lastAnsweredIndex === idx) {
+          showScreen("screenSaved");
+          return;
+        }
+        renderQuestionScreen(idx);
+      } else if (status === "RESULT") {
+        showPersonalScoreThenPodium();
+      } else if (status === "FINAL_PODIUM") {
+        renderPodium(true);
+        playSfx("podium");
+        showScreen("screenPodium");
+      }
+    }
+
+    // --- 5. RENDER QUESTION & SUBMIT JAWABAN ---
+    function renderQuestionScreen(idx) {
+      const q = questions[idx];
+      if (!q) return;
+
+      document.getElementById("qIndexText").textContent = idx + 1;
+      document.getElementById("qTotalText").textContent = questions.length;
+      document.getElementById("qTextDisplay").textContent = q.text;
+      document.getElementById("optTextA").textContent = q.options.A || "";
+      document.getElementById("optTextB").textContent = q.options.B || "";
+      document.getElementById("optTextC").textContent = q.options.C || "";
+      document.getElementById("optTextD").textContent = q.options.D || "";
+
+      showScreen("screenQuestion");
+
+      const timerEl = document.getElementById("qTimerText");
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((gameState.questionEndTime - Date.now()) / 1000));
+        timerEl.textContent = left;
+        if (left <= 0) clearInterval(timerInterval);
+      };
+      tick();
+      timerInterval = setInterval(tick, 200);
+    }
+
+    document.querySelectorAll(".opt-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const choice = btn.getAttribute("data-opt");
+        const idx = gameState.currentIndex;
+        if (gameState.status !== "QUESTION" || answeredQuestions.has(idx)) return;
+
+        answeredQuestions.add(idx);
+        unlockAudio();
+        playSfx("click");
+        clearInterval(timerInterval);
+        showScreen("screenSaved");
+
+        const q = questions[idx];
+        const now = Date.now();
+        const isCorrect = q && choice === q.correct;
+
+        // Hitung skor berbasis kecepatan (seperti Kahoot: 50% - 100% dari Poin Maks)
+        let earned = 0;
+        if (isCorrect) {
+          const durationMs = Math.max(1000, (Number(q.time) || 20) * 1000);
+          const elapsedMs = Math.max(0, Math.min(durationMs, now - (gameState.questionStartTime || now)));
+          const maxPts = Number(q.points) || 1000;
+          earned = Math.round(maxPts * (1 - (elapsedMs / (2 * durationMs))));
+        }
+
+        const currentScore = allPlayers[playerId]?.score || 0;
+
+        // Simpan jawaban & update skor pemain di Firebase
+        await set(ref(db, `answers/${idx}/${playerId}`), {
+          choice,
+          isCorrect,
+          points: earned,
+          timestamp: now
+        });
+
+        await update(ref(db, `players/${playerId}`), {
+          score: currentScore + earned,
+          lastPoints: earned,
+          lastCorrect: isCorrect,
+          lastAnsweredIndex: idx
+        });
+      });
+    });
+
+    // --- 6. SKOR PRIBADI -> OTOMATIS KE PODIUM ---
+    function showPersonalScoreThenPodium() {
+      const idx = gameState.currentIndex;
+      const q = questions[idx];
+      const me = allPlayers[playerId] || {};
+      const didAnswer = me.lastAnsweredIndex === idx;
+      const isCorrect = didAnswer && me.lastCorrect;
+      const earned = didAnswer ? (me.lastPoints || 0) : 0;
+
+      const card = document.getElementById("scoreCard");
+      const icon = document.getElementById("scoreIcon");
+      const statusText = document.getElementById("scoreStatusText");
+
+      if (!didAnswer) {
+        card.className = "animate-pop w-full max-w-sm rounded-3xl p-8 border border-slate-700 bg-slate-900 shadow-2xl";
+        icon.textContent = "⌛";
+        statusText.textContent = "WAKTU HABIS!";
+        statusText.className = "text-3xl font-black mb-1 text-slate-300";
+      } else if (isCorrect) {
+        card.className = "animate-pop w-full max-w-sm rounded-3xl p-8 border border-emerald-500/50 bg-emerald-950/60 shadow-2xl";
+        icon.textContent = "🎉";
+        statusText.textContent = "BENAR!";
+        statusText.className = "text-3xl font-black mb-1 text-emerald-400";
+      } else {
+        card.className = "animate-pop w-full max-w-sm rounded-3xl p-8 border border-rose-500/50 bg-rose-950/60 shadow-2xl";
+        icon.textContent = "😅";
+        statusText.textContent = "KURANG TEPAT!";
+        statusText.className = "text-3xl font-black mb-1 text-rose-400";
+      }
+
+      document.getElementById("scoreCorrectInfo").textContent = q
+        ? `Jawaban benar: ${q.correct} (${q.options[q.correct]})`
+        : "";
+      document.getElementById("scoreEarnedText").textContent = `+${earned}`;
+      document.getElementById("scoreTotalText").textContent = me.score || 0;
+
+      playSfx(isCorrect ? "correct" : "wrong");
+      showScreen("screenScore");
+
+      // Setelah 3.5 detik, otomatis geser ke Podium
+      podiumTimeout = setTimeout(() => {
+        if (gameState.status === "RESULT") {
+          renderPodium(false);
+          playSfx("podium");
+          showScreen("screenPodium");
+        }
+      }, 3500);
+    }
+
+    // --- 7. RENDER PODIUM TOP 3 DENGAN FOTO SELFIE ---
+    function renderPodium(isFinal = false) {
+      const sorted = Object.entries(allPlayers)
+        .map(([id, data]) => ({ id, ...data }))
+        .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+      document.getElementById("podiumSubtitle").textContent = isFinal ? "Permainan Selesai!" : `Setelah Soal ${gameState.currentIndex + 1}`;
+      document.getElementById("podiumTitle").textContent = isFinal ? "🏆 JUARA KAHUTAN 🏆" : "🏆 TOP 3 SEMENTARA";
+      document.getElementById("podiumFooterNote").textContent = isFinal
+        ? "Terima kasih sudah bermain Kahutan! 🎉"
+        : "Menunggu Admin lanjut ke pertanyaan berikutnya...";
+
+      const stage = document.getElementById("podiumStage");
+      // Urutan visual podium: Juara 2 (kiri), Juara 1 (tengah), Juara 3 (kanan)
+      const slots = [
+        { player: sorted[1], rank: 2, height: "h-28", bg: "bg-slate-700 border-slate-500", medal: "🥈", ring: "border-slate-300" },
+        { player: sorted[0], rank: 1, height: "h-36", bg: "bg-amber-500/20 border-amber-400", medal: "🥇", ring: "border-amber-400" },
+        { player: sorted[2], rank: 3, height: "h-20", bg: "bg-orange-900/40 border-orange-500/60", medal: "🥉", ring: "border-orange-400" }
+      ];
+
+      stage.innerHTML = slots.map(slot => {
+        if (!slot.player) return `<div class="w-1/3"></div>`;
+        return `
+          <div class="w-1/3 flex flex-col items-center">
+            <img src="${slot.player.avatar || ''}" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border-4 ${slot.ring} shadow-lg mb-1.5 bg-slate-800" />
+            <p class="text-xs font-bold truncate w-full px-1">${escapeHtml(slot.player.name)}</p>
+            <p class="text-[11px] font-black text-amber-400 mb-2">${slot.player.score || 0} pts</p>
+            <div class="w-full ${slot.height} ${slot.bg} border-t-2 border-x rounded-t-xl flex flex-col items-center justify-start pt-2">
+              <span class="text-2xl">${slot.medal}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Update kotak peringkat pemain sendiri
+      const myIndex = sorted.findIndex(p => p.id === playerId);
+      if (myIndex >= 0) {
+        const me = sorted[myIndex];
+        document.getElementById("myRankNum").textContent = `#${myIndex + 1}`;
+        document.getElementById("myRankAvatar").src = me.avatar || "";
+        document.getElementById("myRankName").textContent = me.name;
+        document.getElementById("myRankScore").textContent = me.score || 0;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+  </script>
+</body>
+</html>

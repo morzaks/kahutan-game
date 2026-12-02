@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - Kahutan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans">
+
+  <!-- ==================== LOCK SCREEN (PIN 6 ANGKA) ==================== -->
+  <div id="pinScreen" class="fixed inset-0 bg-slate-950 flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-8 w-full max-w-sm text-center shadow-2xl">
+      <h1 class="text-3xl font-extrabold text-amber-400 tracking-tight mb-1">KAHUTAN</h1>
+      <p class="text-slate-400 text-sm mb-6">Panel Admin • Masukkan PIN 6 Angka</p>
+      <input
+        id="pinInput"
+        type="password"
+        maxlength="6"
+        inputmode="numeric"
+        placeholder="••••••"
+        class="w-full text-center text-3xl tracking-[0.5em] bg-slate-900 border border-slate-600 rounded-xl py-3 px-4 mb-4 focus:outline-none focus:border-amber-400"
+      />
+      <p id="pinError" class="text-rose-400 text-sm mb-4 hidden">PIN salah. Coba lagi.</p>
+      <button
+        id="pinSubmitBtn"
+        class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl transition"
+      >
+        Masuk Admin
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN ADMIN APP ==================== -->
+  <div id="adminApp" class="hidden max-w-6xl mx-auto p-4 md:p-6">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-extrabold text-amber-400">KAHUTAN <span class="text-slate-400 font-normal text-base">/ Admin Panel</span></h1>
+        <p class="text-xs text-slate-400 mt-0.5">Status Game: <span id="headerStatusBadge" class="font-bold text-emerald-400">LOBBY</span> • Pemain Online: <span id="headerPlayerCount" class="font-bold text-white">0</span></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="tabControlBtn" class="px-4 py-2 rounded-lg font-semibold text-sm bg-amber-500 text-slate-950">Kontrol Game</button>
+        <button id="tabQuestionsBtn" class="px-4 py-2 rounded-lg font-semibold text-sm bg-slate-800 text-slate-300 hover:bg-slate-700">Kelola Soal (<span id="qCountBadge">0</span>)</button>
+        <button id="logoutBtn" class="px-3 py-2 rounded-lg text-sm bg-slate-800 text-rose-400 hover:bg-slate-700">Keluar</button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: KONTROL GAME ==================== -->
+    <section id="tabControl" class="space-y-6">
+
+      <!-- Control Bar -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="btnStartGame" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl transition">
+            ▶ Mulai Game
+          </button>
+          <button id="btnNextQuestion" class="hidden bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl transition">
+            ⏭ Pertanyaan Selanjutnya
+          </button>
+          <button id="btnForceEndQ" class="hidden bg-rose-500 hover:bg-rose-400 text-white font-bold px-5 py-2.5 rounded-xl transition">
+            ⏹ Akhiri Soal Sekarang
+          </button>
+          <button id="btnBackToLobby" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition">
+            ↺ Kembali ke Lobby
+          </button>
+        </div>
+        <button id="btnResetPlayers" class="bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800 font-semibold px-4 py-2 rounded-xl text-sm transition">
+          🗑 Hapus Semua Pemain
+        </button>
+      </div>
+
+      <!-- STATE: LOBBY -->
+      <div id="viewLobby" class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold">Lobby Pemain (<span id="lobbyCount">0</span>)</h2>
+          <span class="text-xs text-slate-400">Bagikan link <code class="bg-slate-900 px-2 py-1 rounded text-amber-300">/kahutan/</code> ke pemain</span>
+        </div>
+        <div id="lobbyPlayersGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4">
+          <!-- Daftar pemain muncul di sini -->
+        </div>
+      </div>
+
+      <!-- STATE: COUNTDOWN -->
+      <div id="viewCountdown" class="hidden bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center">
+        <p class="text-slate-400 uppercase tracking-widest text-sm mb-2">Bersiap untuk Soal <span id="cdQuestionNum">1</span></p>
+        <div id="cdNumber" class="text-8xl font-black text-amber-400 animate-pulse">3</div>
+      </div>
+
+      <!-- STATE: QUESTION (LIVE MONITOR) -->
+      <div id="viewQuestion" class="hidden space-y-6">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <span class="bg-amber-500/20 text-amber-300 font-bold px-3 py-1 rounded-lg text-sm">
+              Soal <span id="liveQIndex">1</span> / <span id="liveQTotal">10</span>
+            </span>
+            <div class="flex items-center gap-4">
+              <span class="text-sm text-slate-400">Poin Maks: <strong id="liveQPoints" class="text-white">1000</strong></span>
+              <div class="bg-slate-900 border border-amber-500/50 px-4 py-1.5 rounded-xl text-2xl font-black text-amber-400">
+                ⏱ <span id="liveTimer">20</span>s
+              </div>
+            </div>
+          </div>
+          <h2 id="liveQText" class="text-2xl font-bold mb-4">Pertanyaan...</h2>
+          <div id="liveQOptions" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+            <!-- Opsi A-D -->
+          </div>
+        </div>
+
+        <!-- Monitor Belum Jawab vs Sudah Jawab -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="bg-slate-800 border border-rose-500/40 rounded-2xl p-5">
+            <h3 class="font-bold text-rose-400 mb-3 flex items-center justify-between">
+              <span>⏳ Belum Menjawab</span>
+              <span id="unansweredCount" class="bg-rose-500/20 px-2.5 py-0.5 rounded-full text-xs">0</span>
+            </h3>
+            <div id="unansweredList" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="bg-slate-800 border border-emerald-500/40 rounded-2xl p-5">
+            <h3 class="font-bold text-emerald-400 mb-3 flex items-center justify-between">
+              <span>✅ Sudah Menjawab</span>
+              <span id="answeredCount" class="bg-emerald-500/20 px-2.5 py-0.5 rounded-full text-xs">0</span>
+            </h3>
+            <div id="answeredList" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATE: RESULT & FINAL PODIUM -->
+      <div id="viewResult" class="hidden bg-slate-800 border border-slate-700 rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h2 id="resultTitle" class="text-xl font-bold text-amber-400">Hasil & Klasemen Sementara</h2>
+            <p id="resultCorrectAnswer" class="text-sm text-emerald-400 mt-1"></p>
+          </div>
+        </div>
+        <div id="leaderboardList" class="space-y-2.5">
+          <!-- Klasemen muncul di sini -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: KELOLA SOAL ==================== -->
+    <section id="tabQuestions" class="hidden space-y-6">
+
+      <!-- Import Google Sheets -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+        <h2 class="font-bold text-lg text-amber-400 mb-1">📥 Import dari Google Sheets (Link Public)</h2>
+        <p class="text-xs text-slate-400 mb-4">
+          Pastikan akses sheet <strong>Anyone with the link (Viewer)</strong> dan urutan kolom baris ke-1:
+          <code class="text-slate-200">Pertanyaan | Opsi_A | Opsi_B | Opsi_C | Opsi_D | Kunci | Waktu | Poin</code>
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="sheetUrlInput"
+            type="url"
+            placeholder="Paste link Google Sheets di sini..."
+            class="flex-1 bg-slate-900 border border-slate-600 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-400"
+          />
+          <button id="btnImportSheet" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm transition">
+            Import Soal
+          </button>
+        </div>
+        <p id="importStatus" class="text-xs mt-2 hidden"></p>
+      </div>
+
+      <!-- Form Tambah / Edit Manual -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="formTitle" class="font-bold text-lg">➕ Tambah Soal Manual</h2>
+          <button id="btnCancelEdit" class="hidden text-xs text-slate-400 hover:text-white">Batal Edit</button>
+        </div>
+        <form id="questionForm" class="space-y-4">
+          <input type="hidden" id="editIndex" value="-1" />
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Pertanyaan</label>
+            <input id="fText" required type="text" placeholder="Tulis pertanyaan..." class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input id="fOptA" required type="text" placeholder="Opsi A" class="bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
+            <input id="fOptB" required type="text" placeholder="Opsi B" class="bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
+            <input id="fOptC" required type="text" placeholder="Opsi C" class="bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
+            <input id="fOptD" required type="text" placeholder="Opsi D" class="bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Kunci Jawaban</label>
+              <select id="fCorrect" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm">
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Waktu (Detik)</label>
+              <input id="fTime" required type="number" min="5" value="20" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Poin Maksimal</label>
+              <input id="fPoints" required type="number" min="100" step="50" value="1000" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm transition">
+              💾 Simpan Soal
+            </button>
+            <button type="button" id="btnApplyAllSettings" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold px-4 py-2.5 rounded-xl text-sm transition">
+              ⚡ Terapkan Waktu & Poin Ini ke Semua Soal
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Daftar Soal -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-bold text-lg">Daftar Soal Tersimpan</h2>
+          <button id="btnDeleteAllQ" class="text-xs text-rose-400 hover:underline">Hapus Semua Soal</button>
+        </div>
+        <div id="questionsList" class="space-y-3">
+          <!-- List soal muncul di sini -->
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <!-- ==================== LOGIC SCRIPT ==================== -->
+  <script type="module">
+    import { db, ADMIN_PIN, ref, set, get, update, remove, onValue } from "../firebase-config.js";
+
+    // --- State Lokal ---
+    let questions = [];
+    let players = {};
+    let currentAnswers = {};
+    let gameState = { status: "LOBBY", currentIndex: 0 };
+    let timerInterval = null;
+    let countdownTimeout = null;
+    let isEndingQuestion = false;
+
+    // --- 1. PIN AUTH ---
+    const pinScreen = document.getElementById("pinScreen");
+    const adminApp = document.getElementById("adminApp");
+    const pinInput = document.getElementById("pinInput");
+    const pinError = document.getElementById("pinError");
+
+    function unlockAdmin() {
+      pinScreen.classList.add("hidden");
+      adminApp.classList.remove("hidden");
+      initFirebaseListeners();
+    }
+
+    if (sessionStorage.getItem("kahutan_admin_auth") === "true") {
+      unlockAdmin();
+    }
+
+    function checkPin() {
+      if (pinInput.value.trim() === ADMIN_PIN) {
+        sessionStorage.setItem("kahutan_admin_auth", "true");
+        pinError.classList.add("hidden");
+        unlockAdmin();
+      } else {
+        pinError.classList.remove("hidden");
+        pinInput.value = "";
+        pinInput.focus();
+      }
+    }
+
+    document.getElementById("pinSubmitBtn").addEventListener("click", checkPin);
+    pinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") checkPin(); });
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      sessionStorage.removeItem("kahutan_admin_auth");
+      location.reload();
+    });
+
+    // --- 2. TAB NAVIGATION ---
+    const tabControl = document.getElementById("tabControl");
+    const tabQuestions = document.getElementById("tabQuestions");
+    const tabControlBtn = document.getElementById("tabControlBtn");
+    const tabQuestionsBtn = document.getElementById("tabQuestionsBtn");
+
+    function switchTab(tab) {
+      if (tab === "control") {
+        tabControl.classList.remove("hidden");
+        tabQuestions.classList.add("hidden");
+        tabControlBtn.className = "px-4 py-2 rounded-lg font-semibold text-sm bg-amber-500 text-slate-950";
+        tabQuestionsBtn.className = "px-4 py-2 rounded-lg font-semibold text-sm bg-slate-800 text-slate-300 hover:bg-slate-700";
+      } else {
+        tabControl.classList.add("hidden");
+        tabQuestions.classList.remove("hidden");
+        tabQuestionsBtn.className = "px-4 py-2 rounded-lg font-semibold text-sm bg-amber-500 text-slate-950";
+        tabControlBtn.className = "px-4 py-2 rounded-lg font-semibold text-sm bg-slate-800 text-slate-300 hover:bg-slate-700";
+      }
+    }
+    tabControlBtn.addEventListener("click", () => switchTab("control"));
+    tabQuestionsBtn.addEventListener("click", () => switchTab("questions"));
+
+    // --- 3. FIREBASE LISTENERS ---
+    function initFirebaseListeners() {
+      onValue(ref(db, "questions"), (snap) => {
+        const val = snap.val();
+        questions = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+        document.getElementById("qCountBadge").textContent = questions.length;
+        renderQuestionsList();
+      });
+
+      onValue(ref(db, "players"), (snap) => {
+        players = snap.val() || {};
+        const count = Object.keys(players).length;
+        document.getElementById("headerPlayerCount").textContent = count;
+        document.getElementById("lobbyCount").textContent = count;
+        renderLobbyPlayers();
+        if (gameState.status === "QUESTION") renderAnswerMonitor();
+        if (gameState.status === "RESULT" || gameState.status === "FINAL_PODIUM") renderLeaderboard();
+      });
+
+      onValue(ref(db, "gameState"), (snap) => {
+        const val = snap.val();
+        if (!val) {
+          set(ref(db, "gameState"), { status: "LOBBY", currentIndex: 0 });
+          return;
+        }
+        gameState = val;
+        document.getElementById("headerStatusBadge").textContent = gameState.status;
+        renderGameStateUI();
+      });
+
+      onValue(ref(db, "answers"), (snap) => {
+        const allAnswers = snap.val() || {};
+        currentAnswers = allAnswers[gameState.currentIndex] || {};
+        if (gameState.status === "QUESTION") {
+          renderAnswerMonitor();
+          checkAutoEndQuestion();
+        }
+      });
+    }
+
+    // --- 4. GAME STATE & LIVE CONTROL ---
+    function renderGameStateUI() {
+      clearInterval(timerInterval);
+      clearTimeout(countdownTimeout);
+
+      const views = ["viewLobby", "viewCountdown", "viewQuestion", "viewResult"];
+      views.forEach(id => document.getElementById(id).classList.add("hidden"));
+
+      const btnStart = document.getElementById("btnStartGame");
+      const btnNext = document.getElementById("btnNextQuestion");
+      const btnForceEnd = document.getElementById("btnForceEndQ");
+
+      btnStart.classList.add("hidden");
+      btnNext.classList.add("hidden");
+      btnForceEnd.classList.add("hidden");
+
+      if (gameState.status === "LOBBY") {
+        document.getElementById("viewLobby").classList.remove("hidden");
+        btnStart.classList.remove("hidden");
+        renderLobbyPlayers();
+      } else if (gameState.status === "COUNTDOWN") {
+        document.getElementById("viewCountdown").classList.remove("hidden");
+        document.getElementById("cdQuestionNum").textContent = gameState.currentIndex + 1;
+        runAdminCountdown();
+      } else if (gameState.status === "QUESTION") {
+        isEndingQuestion = false;
+        document.getElementById("viewQuestion").classList.remove("hidden");
+        btnForceEnd.classList.remove("hidden");
+        renderLiveQuestion();
+        renderAnswerMonitor();
+        runQuestionTimer();
+      } else if (gameState.status === "RESULT" || gameState.status === "FINAL_PODIUM") {
+        document.getElementById("viewResult").classList.remove("hidden");
+        const isFinal = gameState.status === "FINAL_PODIUM";
+        document.getElementById("resultTitle").textContent = isFinal ? "🏆 PODIUM AKHIR KAHUTAN" : `Hasil Soal ${gameState.currentIndex + 1}`;
+        const q = questions[gameState.currentIndex];
+        document.getElementById("resultCorrectAnswer").textContent = (!isFinal && q)
+          ? `Kunci Jawaban: ${q.correct} (${q.options[q.correct]})`
+          : "Permainan selesai! Klik 'Kembali ke Lobby' untuk sesi baru.";
+        if (!isFinal) {
+          btnNext.classList.remove("hidden");
+          btnNext.textContent = (gameState.currentIndex + 1 < questions.length)
+            ? "⏭ Pertanyaan Selanjutnya"
+            : "🏆 Tampilkan Podium Akhir";
+        }
+        renderLeaderboard();
+      }
+    }
+
+    function runAdminCountdown() {
+      const cdEl = document.getElementById("cdNumber");
+      const updateCd = () => {
+        const left = Math.ceil((gameState.countdownEndTime - Date.now()) / 1000);
+        if (left <= 0) {
+          clearInterval(timerInterval);
+          launchQuestion(gameState.currentIndex);
+        } else {
+          cdEl.textContent = left;
+        }
+      };
+      updateCd();
+      timerInterval = setInterval(updateCd, 250);
+    }
+
+    async function startCountdownFor(index) {
+      if (questions.length === 0) return alert("Tambahkan minimal 1 soal dulu di tab Kelola Soal!");
+      const now = Date.now();
+      await set(ref(db, "gameState"), {
+        status: "COUNTDOWN",
+        currentIndex: index,
+        countdownEndTime: now + 3500
+      });
+    }
+
+    async function launchQuestion(index) {
+      const q = questions[index];
+      const now = Date.now();
+      const durationMs = (Number(q.time) || 20) * 1000;
+      await set(ref(db, "gameState"), {
+        status: "QUESTION",
+        currentIndex: index,
+        questionStartTime: now,
+        questionEndTime: now + durationMs
+      });
+    }
+
+    function runQuestionTimer() {
+      const timerEl = document.getElementById("liveTimer");
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((gameState.questionEndTime - Date.now()) / 1000));
+        timerEl.textContent = left;
+        if (left <= 0) {
+          clearInterval(timerInterval);
+          endCurrentQuestion();
+        }
+      };
+      tick();
+      timerInterval = setInterval(tick, 250);
+    }
+
+    function checkAutoEndQuestion() {
+      const playerIds = Object.keys(players);
+      if (playerIds.length === 0) return;
+      const answeredCount = playerIds.filter(id => currentAnswers[id]).length;
+      if (answeredCount >= playerIds.length) {
+        endCurrentQuestion();
+      }
+    }
+
+    async function endCurrentQuestion() {
+      if (isEndingQuestion || gameState.status !== "QUESTION") return;
+      isEndingQuestion = true;
+      clearInterval(timerInterval);
+      await update(ref(db, "gameState"), { status: "RESULT" });
+    }
+
+    function renderLiveQuestion() {
+      const q = questions[gameState.currentIndex];
+      if (!q) return;
+      document.getElementById("liveQIndex").textContent = gameState.currentIndex + 1;
+      document.getElementById("liveQTotal").textContent = questions.length;
+      document.getElementById("liveQPoints").textContent = q.points;
+      document.getElementById("liveQText").textContent = q.text;
+
+      const optContainer = document.getElementById("liveQOptions");
+      optContainer.innerHTML = ["A", "B", "C", "D"].map(key => {
+        const isCorrect = q.correct === key;
+        return `
+          <div class="p-3 rounded-xl border ${isCorrect ? "bg-emerald-950/60 border-emerald-500 text-emerald-200" : "bg-slate-900 border-slate-700 text-slate-300"}">
+            <span class="font-bold mr-2">${key}.</span> ${escapeHtml(q.options[key] || "")}
+            ${isCorrect ? '<span class="float-right text-xs font-bold text-emerald-400">✔ KUNCI</span>' : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAnswerMonitor() {
+      const playerIds = Object.keys(players);
+      const answered = [];
+      const unanswered = [];
+
+      playerIds.forEach(id => {
+        if (currentAnswers[id]) answered.push(players[id]);
+        else unanswered.push(players[id]);
+      });
+
+      document.getElementById("unansweredCount").textContent = unanswered.length;
+      document.getElementById("answeredCount").textContent = answered.length;
+
+      document.getElementById("unansweredList").innerHTML = unanswered.length
+        ? unanswered.map(p => `<span class="bg-rose-950/70 border border-rose-700/60 text-rose-200 px-3 py-1 rounded-full text-xs font-medium">${escapeHtml(p.name)}</span>`).join("")
+        : `<span class="text-xs text-slate-400 italic">Semua pemain sudah menjawab!</span>`;
+
+      document.getElementById("answeredList").innerHTML = answered.length
+        ? answered.map(p => `<span class="bg-emerald-950/70 border border-emerald-700/60 text-emerald-200 px-3 py-1 rounded-full text-xs font-medium">${escapeHtml(p.name)}</span>`).join("")
+        : `<span class="text-xs text-slate-400 italic">Belum ada yang menjawab...</span>`;
+    }
+
+    function renderLobbyPlayers() {
+      const grid = document.getElementById("lobbyPlayersGrid");
+      const entries = Object.entries(players);
+      if (!entries.length) {
+        grid.innerHTML = `<p class="col-span-full text-slate-400 text-sm text-center py-8">Belum ada pemain yang bergabung...</p>`;
+        return;
+      }
+      grid.innerHTML = entries.map(([id, p]) => `
+        <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 flex flex-col items-center text-center relative group">
+          <img src="${p.avatar || ''}" alt="${escapeHtml(p.name)}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-400 mb-2 bg-slate-800" />
+          <p class="text-xs font-bold truncate w-full">${escapeHtml(p.name)}</p>
+          <button onclick="window.kickPlayer('${id}')" title="Keluarkan" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 bg-rose-600 text-white text-[10px] w-5 h-5 rounded-full">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function renderLeaderboard() {
+      const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+      const container = document.getElementById("leaderboardList");
+      if (!sorted.length) {
+        container.innerHTML = `<p class="text-slate-400 text-sm">Belum ada data pemain.</p>`;
+        return;
+      }
+      container.innerHTML = sorted.map((p, idx) => {
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+        return `
+          <div class="flex items-center justify-between bg-slate-900 border ${idx < 3 ? "border-amber-500/50" : "border-slate-700"} rounded-xl p-3">
+            <div class="flex items-center gap-3">
+              <span class="w-8 text-center font-black text-lg">${medal}</span>
+              <img src="${p.avatar || ''}" class="w-10 h-10 rounded-full object-cover border border-slate-600" />
+              <span class="font-bold">${escapeHtml(p.name)}</span>
+            </div>
+            <div class="text-right">
+              <span class="text-amber-400 font-black text-lg">${p.score || 0}</span>
+              <span class="text-xs text-slate-400 ml-1">pts</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Tombol Kontrol Game
+    document.getElementById("btnStartGame").addEventListener("click", async () => {
+      if (questions.length === 0) return alert("Isi soal dulu di tab Kelola Soal!");
+      // Reset skor pemain & jawaban lama sebelum mulai
+      const updates = {};
+      Object.keys(players).forEach(id => {
+        updates[`players/${id}/score`] = 0;
+        updates[`players/${id}/lastPoints`] = 0;
+        updates[`players/${id}/lastCorrect`] = false;
+      });
+      updates["answers"] = null;
+      await update(ref(db), updates);
+      startCountdownFor(0);
+    });
+
+    document.getElementById("btnNextQuestion").addEventListener("click", async () => {
+      const nextIdx = gameState.currentIndex + 1;
+      if (nextIdx < questions.length) {
+        startCountdownFor(nextIdx);
+      } else {
+        await update(ref(db, "gameState"), { status: "FINAL_PODIUM" });
+      }
+    });
+
+    document.getElementById("btnForceEndQ").addEventListener("click", endCurrentQuestion);
+
+    document.getElementById("btnBackToLobby").addEventListener("click", async () => {
+      await set(ref(db, "gameState"), { status: "LOBBY", currentIndex: 0 });
+    });
+
+    document.getElementById("btnResetPlayers").addEventListener("click", async () => {
+      if (!confirm("Hapus semua pemain & jawaban saat ini?")) return;
+      await remove(ref(db, "players"));
+      await remove(ref(db, "answers"));
+      await set(ref(db, "gameState"), { status: "LOBBY", currentIndex: 0 });
+    });
+
+    window.kickPlayer = async (id) => {
+      if (confirm("Keluarkan pemain ini dari lobby?")) {
+        await remove(ref(db, `players/${id}`));
+      }
+    };
+
+    // --- 5. KELOLA SOAL (MANUAL & IMPORT GOOGLE SHEETS) ---
+    document.getElementById("questionForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const idx = Number(document.getElementById("editIndex").value);
+      const qObj = {
+        text: document.getElementById("fText").value.trim(),
+        options: {
+          A: document.getElementById("fOptA").value.trim(),
+          B: document.getElementById("fOptB").value.trim(),
+          C: document.getElementById("fOptC").value.trim(),
+          D: document.getElementById("fOptD").value.trim(),
+        },
+        correct: document.getElementById("fCorrect").value,
+        time: Number(document.getElementById("fTime").value) || 20,
+        points: Number(document.getElementById("fPoints").value) || 1000
+      };
+
+      const updated = [...questions];
+      if (idx >= 0) updated[idx] = qObj;
+      else updated.push(qObj);
+
+      await set(ref(db, "questions"), updated);
+      resetForm();
+    });
+
+    document.getElementById("btnApplyAllSettings").addEventListener("click", async () => {
+      if (!questions.length) return alert("Belum ada soal.");
+      const time = Number(document.getElementById("fTime").value) || 20;
+      const points = Number(document.getElementById("fPoints").value) || 1000;
+      if (!confirm(`Ubah semua ${questions.length} soal menjadi Waktu ${time} detik & Poin ${points}?`)) return;
+      const updated = questions.map(q => ({ ...q, time, points }));
+      await set(ref(db, "questions"), updated);
+    });
+
+    document.getElementById("btnDeleteAllQ").addEventListener("click", async () => {
+      if (confirm("Hapus SEMUA soal?")) await remove(ref(db, "questions"));
+    });
+
+    document.getElementById("btnCancelEdit").addEventListener("click", resetForm);
+
+    function resetForm() {
+      document.getElementById("questionForm").reset();
+      document.getElementById("editIndex").value = "-1";
+      document.getElementById("fTime").value = "20";
+      document.getElementById("fPoints").value = "1000";
+      document.getElementById("formTitle").textContent = "➕ Tambah Soal Manual";
+      document.getElementById("btnCancelEdit").classList.add("hidden");
+    }
+
+    function renderQuestionsList() {
+      const list = document.getElementById("questionsList");
+      if (!questions.length) {
+        list.innerHTML = `<p class="text-slate-400 text-sm">Belum ada soal. Import dari Google Sheets atau tambah manual di atas.</p>`;
+        return;
+      }
+      list.innerHTML = questions.map((q, i) => `
+        <div class="bg-slate-900 border border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-sm"><span class="text-amber-400 mr-1">#${i + 1}</span> ${escapeHtml(q.text)}</p>
+            <p class="text-xs text-slate-400 mt-1">
+              Kunci: <strong class="text-emerald-400">${q.correct}</strong> • Waktu: <strong>${q.time}s</strong> • Poin: <strong>${q.points}</strong>
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="window.editQ(${i})" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs">Edit</button>
+            <button onclick="window.dupQ(${i})" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs">Duplikat</button>
+            <button onclick="window.delQ(${i})" class="bg-rose-950/60 hover:bg-rose-900 text-rose-300 px-3 py-1.5 rounded-lg text-xs">Hapus</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.editQ = (i) => {
+      const q = questions[i];
+      document.getElementById("editIndex").value = i;
+      document.getElementById("fText").value = q.text;
+      document.getElementById("fOptA").value = q.options.A;
+      document.getElementById("fOptB").value = q.options.B;
+      document.getElementById("fOptC").value = q.options.C;
+      document.getElementById("fOptD").value = q.options.D;
+      document.getElementById("fCorrect").value = q.correct;
+      document.getElementById("fTime").value = q.time;
+      document.getElementById("fPoints").value = q.points;
+      document.getElementById("formTitle").textContent = `✏️ Edit Soal #${i + 1}`;
+      document.getElementById("btnCancelEdit").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.dupQ = async (i) => {
+      const updated = [...questions];
+      updated.splice(i + 1, 0, JSON.parse(JSON.stringify(questions[i])));
+      await set(ref(db, "questions"), updated);
+    };
+
+    window.delQ = async (i) => {
+      const updated = questions.filter((_, idx) => idx !== i);
+      await set(ref(db, "questions"), updated);
+    };
+
+    // Import CSV dari Link Public Google Sheets
+    document.getElementById("btnImportSheet").addEventListener("click", async () => {
+      const url = document.getElementById("sheetUrlInput").value.trim();
+      const statusEl = document.getElementById("importStatus");
+      const match = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+      if (!match) {
+        statusEl.textContent = "❌ Link Google Sheets tidak valid.";
+        statusEl.className = "text-xs mt-2 text-rose-400";
+        return;
+      }
+      const sheetId = match[1];
+      const gidMatch = url.match(/gid=([0-9]+)/);
+      const gidParam = gidMatch ? `&gid=${gidMatch[1]}` : "";
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv${gidParam}`;
+
+      statusEl.textContent = "⏳ Mengambil data dari Google Sheets...";
+      statusEl.className = "text-xs mt-2 text-amber-400";
+
+      try {
+        const res = await fetch(csvUrl);
+        if (!res.ok) throw new Error("Gagal mengakses sheet. Pastikan akses public (Anyone with the link).");
+        const csvText = await res.text();
+        const rows = parseCSV(csvText);
+        if (rows.length < 2) throw new Error("Sheet kosong atau hanya berisi header.");
+
+        const imported = [];
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          if (!cols[0] || !cols[0].trim()) continue;
+          const kunci = (cols[5] || "A").trim().toUpperCase();
+          imported.push({
+            text: cols[0].trim(),
+            options: {
+              A: (cols[1] || "").trim(),
+              B: (cols[2] || "").trim(),
+              C: (cols[3] || "").trim(),
+              D: (cols[4] || "").trim()
+            },
+            correct: ["A", "B", "C", "D"].includes(kunci) ? kunci : "A",
+            time: Number(cols[6]) || 20,
+            points: Number(cols[7]) || 1000
+          });
+        }
+
+        if (!imported.length) throw new Error("Tidak ada baris soal valid yang ditemukan.");
+        await set(ref(db, "questions"), imported);
+        statusEl.textContent = `✅ Berhasil mengimpor ${imported.length} soal!`;
+        statusEl.className = "text-xs mt-2 text-emerald-400";
+      } catch (err) {
+        statusEl.textContent = `❌ Error: ${err.message}`;
+        statusEl.className = "text-xs mt-2 text-rose-400";
+      }
+    });
+
+    // Parser CSV standar (aman untuk koma di dalam tanda kutip)
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], val = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i], next = text[i + 1];
+        if (inQuotes) {
+          if (c === '"' && next === '"') { val += '"'; i++; }
+          else if (c === '"') { inQuotes = false; }
+          else { val += c; }
+        } else {
+          if (c === '"') { inQuotes = true; }
+          else if (c === ',') { row.push(val); val = ""; }
+          else if (c === '\n' || (c === '\r' && next === '\n')) {
+            if (c === '\r') i++;
+            row.push(val); rows.push(row); row = []; val = "";
+          } else { val += c; }
+        }
+      }
+      if (val || row.length) { row.push(val); rows.push(row); }
+      return rows;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+  </script>
+</body>
+</html>
