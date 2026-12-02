@@ -11,10 +11,10 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-// Ganti dengan konfigurasi dari Firebase Console kamu
 const firebaseConfig = {
   apiKey: "AIzaSyAnFP-SciF09FCfdN9AvQIc6OciU5CVZ54",
   authDomain: "kahutan-game.firebaseapp.com",
+  databaseURL: "https://kahutan-game-default-rtdb.firebaseio.com",
   projectId: "kahutan-game",
   storageBucket: "kahutan-game.firebasestorage.app",
   messagingSenderId: "231711635845",
