@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Present - Kahutan TV</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.35s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden font-sans flex flex-col select-none">
+
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="flex items-center justify-between px-8 py-4 border-b border-slate-800/80 bg-slate-900/50 shrink-0">
+    <div class="flex items-center gap-4">
+      <h1 class="text-3xl font-black text-amber-400 tracking-tight">KAHUTAN</h1>
+      <span class="bg-slate-800 text-slate-300 text-sm font-semibold px-3 py-1 rounded-full">
+        👥 <span id="topPlayerCount">0</span> Pemain
+      </span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="topUrlBadge" class="hidden md:inline-block bg-slate-900 border border-slate-700 text-amber-300 font-mono text-sm px-4 py-1.5 rounded-xl">
+        kahutan.netlify.app/kahutan
+      </span>
+      <button id="btnFullscreen" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-1.5 rounded-xl text-sm font-bold transition">
+        ⛶ Fullscreen
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 1. LOBBY (QR CODE & PEMAIN) ==================== -->
+  <main id="viewLobby" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 p-8 overflow-hidden">
+    <!-- Kiri: QR Code -->
+    <div class="lg:col-span-4 flex flex-col items-center justify-center bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center shadow-2xl">
+      <p class="text-amber-400 font-bold uppercase tracking-widest text-sm mb-2">Scan Untuk Bergabung</p>
+      <div class="bg-white p-4 rounded-3xl shadow-xl mb-5">
+        <img id="qrCodeImg" src="" alt="QR Code Join Kahutan" class="w-60 h-60 object-contain" />
+      </div>
+      <p class="text-slate-400 text-sm mb-1">Atau buka di browser HP:</p>
+      <p id="joinUrlText" class="text-xl font-black text-white bg-slate-950 border border-slate-700 px-4 py-2 rounded-xl break-all">
+        kahutan.netlify.app/kahutan
+      </p>
+    </div>
+
+    <!-- Kanan: Grid Pemain Selfie -->
+    <div class="lg:col-span-8 flex flex-col bg-slate-900/60 border border-slate-800 rounded-3xl p-6 overflow-hidden">
+      <div class="flex items-center justify-between mb-4 shrink-0">
+        <h2 class="text-2xl font-extrabold text-white">Pemain di Lobby (<span id="lobbyCount" class="text-amber-400">0</span>)</h2>
+        <span class="text-sm text-slate-400 animate-pulse">Menunggu Host memulai permainan...</span>
+      </div>
+      <div id="lobbyPlayersGrid" class="flex-1 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-4 content-start pr-2">
+        <!-- Foto selfie pemain muncul di sini -->
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 2. COUNTDOWN ==================== -->
+  <main id="viewCountdown" class="hidden flex-1 flex flex-col items-center justify-center text-center bg-gradient-to-b from-slate-950 to-amber-950/30">
+    <p class="text-amber-400 font-bold uppercase tracking-[0.3em] text-2xl mb-4">
+      Pertanyaan <span id="cdQNum">1</span>
+    </p>
+    <p class="text-slate-300 text-3xl mb-6">Bersiap...</p>
+    <div id="cdNumber" class="text-[12rem] leading-none font-black text-amber-400 animate-bounce">3</div>
+  </main>
+
+  <!-- ==================== 3. QUESTION (LAYAR SOAL TV) ==================== -->
+  <main id="viewQuestion" class="hidden flex-1 flex flex-col p-8 gap-6 overflow-hidden">
+    <!-- Info Bar Soal -->
+    <div class="flex items-center justify-between shrink-0">
+      <span class="bg-amber-500/20 border border-amber-500/40 text-amber-300 font-black px-5 py-2 rounded-2xl text-xl">
+        Soal <span id="qIndex">1</span> / <span id="qTotal">10</span>
+      </span>
+
+      <div class="flex items-center gap-6">
+        <div class="bg-slate-900 border border-slate-700 px-6 py-2 rounded-2xl text-center">
+          <span class="text-xs text-slate-400 uppercase block">Sudah Menjawab</span>
+          <span class="text-2xl font-black text-emerald-400">
+            <span id="qAnsweredCount">0</span> / <span id="qTotalPlayers">0</span>
+          </span>
+        </div>
+        <div class="bg-slate-900 border-4 border-amber-400 w-24 h-24 rounded-full flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <span id="qTimer" class="text-4xl font-black text-amber-400">20</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Box Pertanyaan Besar -->
+    <div class="flex-1 bg-slate-900 border border-slate-800 rounded-3xl p-8 flex items-center justify-center text-center shadow-2xl">
+      <h2 id="qText" class="text-3xl md:text-5xl font-extrabold leading-tight text-white">
+        Pertanyaan...
+      </h2>
+    </div>
+
+    <!-- 4 Opsi Jawaban (2x2 Grid) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 shrink-0">
+      <div class="bg-rose-600 text-white p-6 rounded-2xl flex items-center gap-5 shadow-lg">
+        <span class="w-14 h-14 rounded-xl bg-black/25 flex items-center justify-center text-3xl font-black shrink-0">A</span>
+        <span id="optA" class="text-2xl font-bold leading-snug">Opsi A</span>
+      </div>
+      <div class="bg-blue-600 text-white p-6 rounded-2xl flex items-center gap-5 shadow-lg">
+        <span class="w-14 h-14 rounded-xl bg-black/25 flex items-center justify-center text-3xl font-black shrink-0">B</span>
+        <span id="optB" class="text-2xl font-bold leading-snug">Opsi B</span>
+      </div>
+      <div class="bg-amber-500 text-slate-950 p-6 rounded-2xl flex items-center gap-5 shadow-lg">
+        <span class="w-14 h-14 rounded-xl bg-black/15 flex items-center justify-center text-3xl font-black shrink-0">C</span>
+        <span id="optC" class="text-2xl font-bold leading-snug">Opsi C</span>
+      </div>
+      <div class="bg-emerald-600 text-white p-6 rounded-2xl flex items-center gap-5 shadow-lg">
+        <span class="w-14 h-14 rounded-xl bg-black/25 flex items-center justify-center text-3xl font-black shrink-0">D</span>
+        <span id="optD" class="text-2xl font-bold leading-snug">Opsi D</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 4. RESULT & PODIUM TV ==================== -->
+  <main id="viewPodium" class="hidden flex-1 flex flex-col items-center justify-between p-8 overflow-hidden">
+    <!-- Header Podium & Kunci Jawaban -->
+    <div class="text-center shrink-0 animate-pop">
+      <p id="podiumSubtitle" class="text-amber-400 font-bold uppercase tracking-widest text-sm mb-1">Hasil Soal</p>
+      <h2 id="podiumTitle" class="text-4xl md:text-5xl font-black text-white">🏆 KLASEMEN SEMENTARA</h2>
+      <div id="correctAnswerBanner" class="mt-3 inline-block bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-bold px-6 py-2 rounded-2xl text-lg">
+        Jawaban Benar: A
+      </div>
+    </div>
+
+    <!-- Podium Top 3 Besar -->
+    <div id="podiumStage" class="w-full max-w-4xl flex items-end justify-center gap-6 my-4 flex-1 max-h-[420px]">
+      <!-- Juara 2 - Juara 1 - Juara 3 -->
+    </div>
+
+    <!-- Peringkat 4 & 5 (Opsional jika pemain > 3) -->
+    <div id="runnerUps" class="w-full max-w-3xl flex flex-wrap justify-center gap-4 shrink-0">
+      <!-- Rank 4 & 5 -->
+    </div>
+  </main>
+
+  <!-- ==================== LOGIC SCRIPT ==================== -->
+  <script type="module">
+    import { db, ref, onValue } from "../firebase-config.js";
+
+    let questions = [];
+    let players = {};
+    let currentAnswers = {};
+    let gameState = { status: "LOBBY", currentIndex: 0 };
+    let timerInterval = null;
+
+    // --- 1. SETUP QR CODE OTOMATIS ---
+    const joinUrl = `${window.location.origin}/kahutan/`;
+    const cleanDisplayUrl = joinUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    document.getElementById("joinUrlText").textContent = cleanDisplayUrl;
+    document.getElementById("topUrlBadge").textContent = cleanDisplayUrl;
+    document.getElementById("qrCodeImg").src =
+      `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=10&data=${encodeURIComponent(joinUrl)}`;
+
+    // --- 2. FULLSCREEN TOGGLE ---
+    document.getElementById("btnFullscreen").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // --- 3. FIREBASE LISTENERS (READ-ONLY) ---
+    onValue(ref(db, "questions"), (snap) => {
+      const val = snap.val();
+      questions = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+      if (gameState.status === "QUESTION") renderQuestion();
+    });
+
+    onValue(ref(db, "players"), (snap) => {
+      players = snap.val() || {};
+      const count = Object.keys(players).length;
+      document.getElementById("topPlayerCount").textContent = count;
+      document.getElementById("lobbyCount").textContent = count;
+      document.getElementById("qTotalPlayers").textContent = count;
+
+      renderLobbyPlayers();
+      if (gameState.status === "RESULT" || gameState.status === "FINAL_PODIUM") {
+        renderPodium(gameState.status === "FINAL_PODIUM");
+      }
+    });
+
+    onValue(ref(db, "answers"), (snap) => {
+      const allAnswers = snap.val() || {};
+      currentAnswers = allAnswers[gameState.currentIndex] || {};
+      document.getElementById("qAnsweredCount").textContent = Object.keys(currentAnswers).length;
+    });
+
+    onValue(ref(db, "gameState"), (snap) => {
+      const val = snap.val();
+      if (!val) return;
+      gameState = val;
+      renderState();
+    });
+
+    // --- 4. RENDER STATE ---
+    function renderState() {
+      clearInterval(timerInterval);
+      ["viewLobby", "viewCountdown", "viewQuestion", "viewPodium"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+
+      if (gameState.status === "LOBBY") {
+        document.getElementById("viewLobby").classList.remove("hidden");
+        renderLobbyPlayers();
+      } else if (gameState.status === "COUNTDOWN") {
+        document.getElementById("viewCountdown").classList.remove("hidden");
+        document.getElementById("cdQNum").textContent = gameState.currentIndex + 1;
+        const cdEl = document.getElementById("cdNumber");
+        const tick = () => {
+          const left = Math.max(1, Math.ceil((gameState.countdownEndTime - Date.now()) / 1000));
+          cdEl.textContent = left;
+        };
+        tick();
+        timerInterval = setInterval(tick, 200);
+      } else if (gameState.status === "QUESTION") {
+        document.getElementById("viewQuestion").classList.remove("hidden");
+        renderQuestion();
+      } else if (gameState.status === "RESULT" || gameState.status === "FINAL_PODIUM") {
+        document.getElementById("viewPodium").classList.remove("hidden");
+        renderPodium(gameState.status === "FINAL_PODIUM");
+      }
+    }
+
+    function renderLobbyPlayers() {
+      const grid = document.getElementById("lobbyPlayersGrid");
+      const list = Object.values(players);
+      if (!list.length) {
+        grid.innerHTML = `<p class="col-span-full text-slate-500 text-lg text-center py-16">Belum ada pemain yang scan QR Code...</p>`;
+        return;
+      }
+      grid.innerHTML = list.map(p => `
+        <div class="animate-pop bg-slate-950 border border-slate-800 rounded-2xl p-3 flex flex-col items-center text-center shadow">
+          <img src="${p.avatar || ''}" alt="${escapeHtml(p.name)}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-400 mb-2 bg-slate-800" />
+          <p class="text-sm font-bold text-white truncate w-full">${escapeHtml(p.name)}</p>
+        </div>
+      `).join("");
+    }
+
+    function renderQuestion() {
+      const q = questions[gameState.currentIndex];
+      if (!q) return;
+      document.getElementById("qIndex").textContent = gameState.currentIndex + 1;
+      document.getElementById("qTotal").textContent = questions.length;
+      document.getElementById("qText").textContent = q.text;
+      document.getElementById("optA").textContent = q.options.A || "";
+      document.getElementById("optB").textContent = q.options.B || "";
+      document.getElementById("optC").textContent = q.options.C || "";
+      document.getElementById("optD").textContent = q.options.D || "";
+      document.getElementById("qAnsweredCount").textContent = Object.keys(currentAnswers).length;
+      document.getElementById("qTotalPlayers").textContent = Object.keys(players).length;
+
+      const timerEl = document.getElementById("qTimer");
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((gameState.questionEndTime - Date.now()) / 1000));
+        timerEl.textContent = left;
+        if (left <= 0) clearInterval(timerInterval);
+      };
+      tick();
+      timerInterval = setInterval(tick, 200);
+    }
+
+    function renderPodium(isFinal = false) {
+      const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+      const q = questions[gameState.currentIndex];
+      const banner = document.getElementById("correctAnswerBanner");
+
+      document.getElementById("podiumSubtitle").textContent = isFinal ? "Permainan Selesai!" : `Setelah Soal ${gameState.currentIndex + 1}`;
+      document.getElementById("podiumTitle").textContent = isFinal ? "🏆 JUARA KAHUTAN 🏆" : "🏆 TOP 3 SEMENTARA";
+
+      if (!isFinal && q) {
+        banner.classList.remove("hidden");
+        banner.textContent = `✔ Jawaban Benar: ${q.correct} (${q.options[q.correct]})`;
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      const stage = document.getElementById("podiumStage");
+      const slots = [
+        { player: sorted[1], height: "h-44", bg: "bg-slate-700 border-slate-400", medal: "🥈", ring: "border-slate-300", imgSize: "w-24 h-24" },
+        { player: sorted[0], height: "h-60", bg: "bg-amber-500/25 border-amber-400", medal: "🥇", ring: "border-amber-400", imgSize: "w-32 h-32" },
+        { player: sorted[2], height: "h-32", bg: "bg-orange-900/50 border-orange-500", medal: "🥉", ring: "border-orange-400", imgSize: "w-20 h-20" }
+      ];
+
+      stage.innerHTML = slots.map(slot => {
+        if (!slot.player) return `<div class="w-1/3"></div>`;
+        return `
+          <div class="w-1/3 flex flex-col items-center animate-pop">
+            <img src="${slot.player.avatar || ''}" class="${slot.imgSize} rounded-full object-cover border-4 ${slot.ring} shadow-2xl mb-3 bg-slate-800" />
+            <p class="text-xl font-extrabold text-white truncate max-w-full px-2">${escapeHtml(slot.player.name)}</p>
+            <p class="text-lg font-black text-amber-400 mb-3">${slot.player.score || 0} pts</p>
+            <div class="w-full ${slot.height} ${slot.bg} border-t-4 border-x-2 rounded-t-3xl flex flex-col items-center justify-start pt-4 shadow-xl">
+              <span class="text-5xl">${slot.medal}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Tampilkan peringkat 4 & 5 di bawah podium jika ada
+      const runnerUps = document.getElementById("runnerUps");
+      const others = sorted.slice(3, 5);
+      runnerUps.innerHTML = others.map((p, idx) => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-5 py-2.5 flex items-center gap-3">
+          <span class="font-black text-slate-400">#${idx + 4}</span>
+          <img src="${p.avatar || ''}" class="w-9 h-9 rounded-full object-cover border border-slate-600" />
+          <span class="font-bold text-white">${escapeHtml(p.name)}</span>
+          <span class="font-black text-amber-400 ml-2">${p.score || 0} pts</span>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+  </script>
+</body>
+</html>
