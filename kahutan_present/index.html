@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Present - Kahutan TV</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <style>
     @keyframes popIn {
       0% { transform: scale(0.85); opacity: 0; }
@@ -27,6 +28,9 @@
       <span id="topUrlBadge" class="hidden md:inline-block bg-slate-900 border border-slate-700 text-amber-300 font-mono text-sm px-4 py-1.5 rounded-xl">
         kahutan.netlify.app/kahutan
       </span>
+      <button id="btnAudioToggle" class="bg-amber-500/20 border border-amber-500/50 hover:bg-amber-500/30 text-amber-300 px-4 py-1.5 rounded-xl text-sm font-bold transition">
+        🔇 Klik Aktifkan Suara
+      </button>
       <button id="btnFullscreen" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-1.5 rounded-xl text-sm font-bold transition">
         ⛶ Fullscreen
       </button>
@@ -83,7 +87,7 @@
             <span id="qAnsweredCount">0</span> / <span id="qTotalPlayers">0</span>
           </span>
         </div>
-        <div class="bg-slate-900 border-4 border-amber-400 w-24 h-24 rounded-full flex items-center justify-center shadow-lg shadow-amber-500/20">
+        <div id="qTimerCircle" class="bg-slate-900 border-4 border-amber-400 w-24 h-24 rounded-full flex items-center justify-center shadow-lg shadow-amber-500/20 transition-colors">
           <span id="qTimer" class="text-4xl font-black text-amber-400">20</span>
         </div>
       </div>
@@ -133,7 +137,7 @@
       <!-- Juara 2 - Juara 1 - Juara 3 -->
     </div>
 
-    <!-- Peringkat 4 & 5 (Opsional jika pemain > 3) -->
+    <!-- Peringkat 4 & 5 -->
     <div id="runnerUps" class="w-full max-w-3xl flex flex-wrap justify-center gap-4 shrink-0">
       <!-- Rank 4 & 5 -->
     </div>
@@ -148,6 +152,161 @@
     let currentAnswers = {};
     let gameState = { status: "LOBBY", currentIndex: 0 };
     let timerInterval = null;
+    let confettiInterval = null;
+
+    // ==================== MESIN AUDIO (BGM + SFX) ====================
+    let audioCtx = null;
+    let soundEnabled = false;
+    let bgmInterval = null;
+    let currentBgmMode = null;
+
+    const btnAudio = document.getElementById("btnAudioToggle");
+
+    function updateAudioBtn() {
+      if (soundEnabled) {
+        btnAudio.textContent = "🔊 Suara: ON";
+        btnAudio.className = "bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 px-4 py-1.5 rounded-xl text-sm font-bold transition";
+      } else {
+        btnAudio.textContent = "🔇 Suara: OFF";
+        btnAudio.className = "bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-400 px-4 py-1.5 rounded-xl text-sm font-bold transition";
+      }
+    }
+
+    function enableAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      soundEnabled = true;
+      updateAudioBtn();
+      syncBgmWithState();
+    }
+
+    btnAudio.addEventListener("click", () => {
+      if (!soundEnabled) {
+        enableAudio();
+        playSfx("tick");
+      } else {
+        soundEnabled = false;
+        stopBgm();
+        updateAudioBtn();
+      }
+    });
+
+    function playTone(freq, duration, type = "triangle", offset = 0, volume = 0.14) {
+      if (!soundEnabled || !audioCtx) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime + offset;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playSfx(name) {
+      if (!soundEnabled || !audioCtx) return;
+      if (name === "tick") {
+        playTone(660, 0.12, "triangle", 0, 0.22);
+      } else if (name === "urgent") {
+        playTone(920, 0.08, "square", 0, 0.12);
+      } else if (name === "go") {
+        playTone(523.25, 0.12, "triangle", 0, 0.2);
+        playTone(783.99, 0.22, "triangle", 0.08, 0.22);
+      } else if (name === "result") {
+        playTone(523.25, 0.12, "triangle", 0, 0.18);
+        playTone(659.25, 0.12, "triangle", 0.1, 0.18);
+        playTone(783.99, 0.28, "triangle", 0.2, 0.2);
+      } else if (name === "fanfare") {
+        // Fanfare kemenangan Podium Akhir
+        const notes = [
+          [523.25, 0.14, 0.00],
+          [659.25, 0.14, 0.14],
+          [783.99, 0.14, 0.28],
+          [1046.5, 0.25, 0.42],
+          [783.99, 0.14, 0.68],
+          [1046.5, 0.60, 0.84]
+        ];
+        notes.forEach(([f, d, o]) => playTone(f, d, "triangle", o, 0.24));
+      }
+    }
+
+    function stopBgm() {
+      clearInterval(bgmInterval);
+      bgmInterval = null;
+      currentBgmMode = null;
+    }
+
+    function startBgm(mode) {
+      if (!soundEnabled || currentBgmMode === mode) return;
+      stopBgm();
+      currentBgmMode = mode;
+
+      if (mode === "lobby") {
+        // Musik Lobby: Santai & ceria
+        const melody = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
+        let step = 0;
+        bgmInterval = setInterval(() => {
+          playTone(melody[step % melody.length], 0.22, "sine", 0, 0.07);
+          if (step % 2 === 0) playTone(melody[step % melody.length] / 2, 0.28, "triangle", 0, 0.05);
+          step++;
+        }, 380);
+      } else if (mode === "question") {
+        // Musik Soal: Ritme cepat ala kuis
+        const bass = [196.0, 196.0, 220.0, 246.94, 261.63, 261.63, 246.94, 220.0];
+        const lead = [392.0, 493.88, 587.33, 493.88];
+        let step = 0;
+        bgmInterval = setInterval(() => {
+          playTone(bass[step % bass.length], 0.15, "triangle", 0, 0.09);
+          if (step % 2 === 1) playTone(lead[step % lead.length], 0.1, "sine", 0, 0.05);
+          step++;
+        }, 260);
+      }
+    }
+
+    function syncBgmWithState() {
+      if (!soundEnabled) return;
+      if (gameState.status === "LOBBY") startBgm("lobby");
+      else if (gameState.status === "QUESTION") startBgm("question");
+      else stopBgm();
+    }
+
+    // ==================== ANIMASI KONFETI ====================
+    function startConfetti() {
+      stopConfetti();
+      if (typeof confetti !== "function") return;
+
+      const fireBurst = () => {
+        confetti({
+          particleCount: 55,
+          angle: 60,
+          spread: 65,
+          origin: { x: 0, y: 0.7 },
+          colors: ["#fbbf24", "#f43f5e", "#3b82f6", "#10b981", "#ffffff"]
+        });
+        confetti({
+          particleCount: 55,
+          angle: 120,
+          spread: 65,
+          origin: { x: 1, y: 0.7 },
+          colors: ["#fbbf24", "#f43f5e", "#3b82f6", "#10b981", "#ffffff"]
+        });
+      };
+
+      fireBurst();
+      confettiInterval = setInterval(fireBurst, 2200);
+    }
+
+    function stopConfetti() {
+      clearInterval(confettiInterval);
+      confettiInterval = null;
+    }
 
     // --- 1. SETUP QR CODE OTOMATIS ---
     const joinUrl = `${window.location.origin}/kahutan/`;
@@ -157,8 +316,9 @@
     document.getElementById("qrCodeImg").src =
       `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=10&data=${encodeURIComponent(joinUrl)}`;
 
-    // --- 2. FULLSCREEN TOGGLE ---
+    // --- 2. FULLSCREEN TOGGLE (SEKALIGUS AKTIFKAN AUDIO) ---
     document.getElementById("btnFullscreen").addEventListener("click", () => {
+      if (!soundEnabled) enableAudio();
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => {});
       } else {
@@ -202,6 +362,9 @@
     // --- 4. RENDER STATE ---
     function renderState() {
       clearInterval(timerInterval);
+      stopConfetti();
+      syncBgmWithState();
+
       ["viewLobby", "viewCountdown", "viewQuestion", "viewPodium"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
       });
@@ -213,18 +376,31 @@
         document.getElementById("viewCountdown").classList.remove("hidden");
         document.getElementById("cdQNum").textContent = gameState.currentIndex + 1;
         const cdEl = document.getElementById("cdNumber");
+        let lastCd = null;
         const tick = () => {
           const left = Math.max(1, Math.ceil((gameState.countdownEndTime - Date.now()) / 1000));
           cdEl.textContent = left;
+          if (left !== lastCd) {
+            lastCd = left;
+            playSfx("tick");
+          }
         };
         tick();
         timerInterval = setInterval(tick, 200);
       } else if (gameState.status === "QUESTION") {
         document.getElementById("viewQuestion").classList.remove("hidden");
+        playSfx("go");
         renderQuestion();
       } else if (gameState.status === "RESULT" || gameState.status === "FINAL_PODIUM") {
+        const isFinal = gameState.status === "FINAL_PODIUM";
         document.getElementById("viewPodium").classList.remove("hidden");
-        renderPodium(gameState.status === "FINAL_PODIUM");
+        renderPodium(isFinal);
+        if (isFinal) {
+          playSfx("fanfare");
+          startConfetti();
+        } else {
+          playSfx("result");
+        }
       }
     }
 
@@ -257,9 +433,23 @@
       document.getElementById("qTotalPlayers").textContent = Object.keys(players).length;
 
       const timerEl = document.getElementById("qTimer");
+      const timerCircle = document.getElementById("qTimerCircle");
+      let lastLeft = null;
+
       const tick = () => {
         const left = Math.max(0, Math.ceil((gameState.questionEndTime - Date.now()) / 1000));
         timerEl.textContent = left;
+
+        if (left <= 5 && left > 0) {
+          timerCircle.className = "bg-rose-950 border-4 border-rose-500 w-24 h-24 rounded-full flex items-center justify-center shadow-lg shadow-rose-500/30 animate-pulse";
+          timerEl.className = "text-4xl font-black text-rose-400";
+          if (left !== lastLeft) playSfx("urgent");
+        } else {
+          timerCircle.className = "bg-slate-900 border-4 border-amber-400 w-24 h-24 rounded-full flex items-center justify-center shadow-lg shadow-amber-500/20";
+          timerEl.className = "text-4xl font-black text-amber-400";
+        }
+        lastLeft = left;
+
         if (left <= 0) clearInterval(timerInterval);
       };
       tick();
@@ -302,7 +492,6 @@
         `;
       }).join("");
 
-      // Tampilkan peringkat 4 & 5 di bawah podium jika ada
       const runnerUps = document.getElementById("runnerUps");
       const others = sorted.slice(3, 5);
       runnerUps.innerHTML = others.map((p, idx) => `
