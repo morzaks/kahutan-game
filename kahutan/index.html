@@ -317,15 +317,31 @@
       playerId = "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
       localStorage.setItem("kahutan_player_id", playerId);
 
-      await set(ref(db, `players/${playerId}`), {
-        name,
-        avatar: avatarBase64,
-        score: 0,
-        lastPoints: 0,
-        lastCorrect: false,
-        lastAnsweredIndex: -1
-      });
+      const joinButton = document.getElementById("btnJoinGame");
+      const originalButtonText = joinButton.textContent;
+      joinButton.disabled = true;
+      joinButton.textContent = "Menghubungkan...";
 
+      try {
+        await set(ref(db, `players/${playerId}`), {
+          name,
+          avatar: avatarBase64,
+          score: 0,
+          lastPoints: 0,
+          lastCorrect: false,
+          lastAnsweredIndex: -1
+        });
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+        joinButton.disabled = false;
+        joinButton.textContent = originalButtonText;
+        return;
+      }
+
+      document.getElementById("lobbyName").textContent = name;
+      document.getElementById("lobbyAvatar").src = avatarBase64;
+      showScreen("screenLobby");
       startListening();
     });
 
@@ -374,7 +390,11 @@
 
       onValue(ref(db, "gameState"), (snap) => {
         const val = snap.val();
-        if (!val) return;
+        if (!val) {
+          gameState = { status: "LOBBY", currentIndex: 0 };
+          handleGameStateChange();
+          return;
+        }
         gameState = val;
         handleGameStateChange();
       });

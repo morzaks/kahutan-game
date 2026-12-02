@@ -14,7 +14,7 @@ import {
 const firebaseConfig = {
   apiKey: "AIzaSyAnFP-SciF09FCfdN9AvQIc6OciU5CVZ54",
   authDomain: "kahutan-game.firebaseapp.com",
-  databaseURL: "https://kahutan-game-default-rtdb.firebaseio.com",
+  databaseURL: "https://kahutan-game-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "kahutan-game",
   storageBucket: "kahutan-game.firebasestorage.app",
   messagingSenderId: "231711635845",
