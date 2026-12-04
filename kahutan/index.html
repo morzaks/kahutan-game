@@ -586,6 +586,16 @@
       // Setelah 3.5 detik, otomatis geser ke Podium
       podiumTimeout = setTimeout(() => {
         if (gameState.status === "RESULT") {
+          const isLastQuestion = questions.length > 0 && gameState.currentIndex >= questions.length - 1;
+          if (isLastQuestion) {
+            document.getElementById("podiumStage").classList.add("hidden");
+            document.getElementById("myRankBox").classList.add("hidden");
+            document.getElementById("podiumSubtitle").textContent = "Semua Pertanyaan Selesai!";
+            document.getElementById("podiumTitle").textContent = "🥁 SIAPAKAH PEMENANGNYA?";
+            document.getElementById("podiumFooterNote").textContent = "Lihat layar utama & tunggu Host membuka Podium Akhir...";
+            showScreen("screenPodium");
+            return;
+          }
           renderPodium(false);
           playSfx("podium");
           showScreen("screenPodium");
@@ -598,6 +608,8 @@
       const sorted = Object.entries(allPlayers)
         .map(([id, data]) => ({ id, ...data }))
         .sort((a, b) => (b.score || 0) - (a.score || 0));
+      document.getElementById("podiumStage").classList.remove("hidden");
+      document.getElementById("myRankBox").classList.remove("hidden");
 
       document.getElementById("podiumSubtitle").textContent = isFinal ? "Permainan Selesai!" : `Setelah Soal ${gameState.currentIndex + 1}`;
       document.getElementById("podiumTitle").textContent = isFinal ? "🏆 JUARA KAHUTAN 🏆" : "🏆 TOP 3 SEMENTARA";

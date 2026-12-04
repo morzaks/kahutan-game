@@ -239,6 +239,7 @@
     let questions = [];
     let players = {};
     let currentAnswers = {};
+    let allAnswers = {};
     let gameState = { status: "LOBBY", currentIndex: 0 };
     let timerInterval = null;
     let countdownTimeout = null;
@@ -327,12 +328,13 @@
           return;
         }
         gameState = val;
+        currentAnswers = allAnswers[gameState.currentIndex] || {};
         document.getElementById("headerStatusBadge").textContent = gameState.status;
         renderGameStateUI();
       });
 
       onValue(ref(db, "answers"), (snap) => {
-        const allAnswers = snap.val() || {};
+        allAnswers = snap.val() || {};
         currentAnswers = allAnswers[gameState.currentIndex] || {};
         if (gameState.status === "QUESTION") {
           renderAnswerMonitor();
@@ -423,6 +425,7 @@
       const q = questions[index];
       const now = Date.now();
       const durationMs = (Number(q.time) || 20) * 1000;
+      currentAnswers = {};
       await set(ref(db, "gameState"), {
         status: "QUESTION",
         currentIndex: index,

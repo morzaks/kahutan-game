@@ -462,11 +462,16 @@
     function renderPodium(isFinal = false) {
       const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
       const q = questions[gameState.currentIndex];
+      const isLastQuestion = questions.length > 0 && gameState.currentIndex >= questions.length - 1;
       const banner = document.getElementById("correctAnswerBanner");
 
       renderDistribution();
-      document.getElementById("podiumSubtitle").textContent = isFinal ? "Permainan Selesai!" : `Setelah Soal ${gameState.currentIndex + 1}`;
-      document.getElementById("podiumTitle").textContent = isFinal ? "🏆 JUARA KAHUTAN 🏆" : "🏆 TOP 3 SEMENTARA";
+      document.getElementById("podiumSubtitle").textContent = isFinal
+        ? "Permainan Selesai!"
+        : isLastQuestion ? "Semua Soal Selesai!" : `Setelah Soal ${gameState.currentIndex + 1}`;
+      document.getElementById("podiumTitle").textContent = isFinal
+        ? "🏆 JUARA KAHUTAN 🏆"
+        : isLastQuestion ? "🥁 SIAPAKAH PEMENANGNYA?" : "🏆 TOP 3 SEMENTARA";
 
       if (!isFinal && q) {
         banner.classList.remove("hidden");
@@ -481,6 +486,19 @@
       explanationBanner.classList.toggle("hidden", !explanation);
 
       const stage = document.getElementById("podiumStage");
+      const runnerUps = document.getElementById("runnerUps");
+      if (!isFinal && isLastQuestion) {
+        runnerUps.innerHTML = "";
+        stage.innerHTML = `
+          <div class="w-full h-full flex flex-col items-center justify-center text-center animate-pop">
+            <div class="text-8xl md:text-9xl animate-bounce">🥁🏆🥁</div>
+            <p class="mt-4 text-2xl md:text-3xl font-black text-white">Menghitung total skor akhir...</p>
+            <p class="mt-2 text-lg md:text-xl text-slate-300">Menunggu Host membuka Podium Juara!</p>
+          </div>
+        `;
+        return;
+      }
+
       const slots = [
         { player: sorted[1], height: "h-44", bg: "bg-slate-700 border-slate-400", medal: "🥈", ring: "border-slate-300", imgSize: "w-24 h-24" },
         { player: sorted[0], height: "h-60", bg: "bg-amber-500/25 border-amber-400", medal: "🥇", ring: "border-amber-400", imgSize: "w-32 h-32" },
@@ -501,7 +519,6 @@
         `;
       }).join("");
 
-      const runnerUps = document.getElementById("runnerUps");
       const others = sorted.slice(3, 5);
       runnerUps.innerHTML = others.map((p, idx) => `
         <div class="bg-slate-900 border border-slate-800 rounded-2xl px-5 py-2.5 flex items-center gap-3">
